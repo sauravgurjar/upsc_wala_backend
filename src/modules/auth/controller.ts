@@ -30,7 +30,7 @@ export const cookieName = production ? "__Host-refresh" : "refresh";
 const cookie = {
   httpOnly: true,
   secure: production,
-  sameSite: "strict" as const,
+  sameSite: production ? ("none" as const) : ("strict" as const),
   path: "/",
 };
 const device = (req: Request) =>
