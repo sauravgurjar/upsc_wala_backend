@@ -1,0 +1,118 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum Status {
+  ACTIVE
+  DISABLED
+}
+
+enum Provider {
+  GOOGLE
+  EMAIL
+}
+
+model User {
+  id              String         @id @default(uuid()) @db.Uuid
+  email           String
+  normalizedEmail String         @unique
+  name            String?
+  avatarUrl       String?
+  emailVerifiedAt DateTime
+  role            Role           @default(USER)
+  status          Status         @default(ACTIVE)
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  lastLoginAt     DateTime
+  identities      AuthIdentity[]
+  sessions        Session[]
+  logs            AuditLog[]
+}
+
+model AuthIdentity {
+  id             String   @id @default(uuid()) @db.Uuid
+  userId         String   @db.Uuid
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider       Provider
+  providerUserId String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@unique([provider, providerUserId])
+  @@unique([userId, provider])
+}
+
+model OtpChallenge {
+  id              String    @id @default(uuid()) @db.Uuid
+  normalizedEmail String
+  codeHash        String
+  purpose         String    @default("EMAIL_PROOF")
+  attempts        Int       @default(0)
+  expiresAt       DateTime
+  consumedAt      DateTime?
+  invalidatedAt   DateTime?
+  createdAt       DateTime  @default(now())
+
+  @@index([normalizedEmail, createdAt])
+  @@index([createdAt])
+}
+
+model Session {
+  id         String         @id @default(uuid()) @db.Uuid
+  userId     String         @db.Uuid
+  user       User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  device     String
+  createdAt  DateTime       @default(now())
+  lastUsedAt DateTime       @default(now())
+  expiresAt  DateTime
+  revokedAt  DateTime?
+  tokens     RefreshToken[]
+
+  @@index([userId, revokedAt])
+  @@index([expiresAt])
+}
+
+model RefreshToken {
+  id           String        @id @default(uuid()) @db.Uuid
+  sessionId    String        @db.Uuid
+  session      Session       @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  tokenHash    String        @unique
+  createdAt    DateTime      @default(now())
+  expiresAt    DateTime
+  usedAt       DateTime?
+  revokedAt    DateTime?
+  replacedById String?       @unique @db.Uuid
+  replacement  RefreshToken? @relation("rotation", fields: [replacedById], references: [id], onDelete: SetNull)
+  previous     RefreshToken? @relation("rotation")
+
+  @@index([sessionId])
+}
+
+model AuditLog {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String?  @db.Uuid
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action    String
+  metadata  Json     @default("{}")
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@index([createdAt])
+}
+
+model RateLimit {
+  key       String   @id
+  hits      Int
+  expiresAt DateTime
+
+  @@index([expiresAt])
+}
