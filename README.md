@@ -227,6 +227,8 @@ unset access code
 
 ### Neon
 
+This repository keeps its NestJS API and Prisma `pg` adapter. To connect the API to the linked Neon project, run `neon init` and `neon deploy` from the project root. The CLI pulls `DATABASE_URL` (pooled, for the API) and `DATABASE_URL_UNPOOLED` (direct, for Prisma migrations) into `.env`. Run `pnpm migrate` before starting the API. `prisma.config.ts` selects the direct URL for migrations, while the API reads the pooled `DATABASE_URL`. Keep `.env` private. `neon.ts` declares Postgres as the utilized service; the app's existing Google and email sign-in remain in NestJS.
+
 Create a project near the API region. Create separate runtime and migration roles. Set DATABASE_URL to the [pooled connection](https://neon.com/docs/connect/connection-pooling) with the pooler hostname and DIRECT_URL to the direct migration connection only in release jobs. Require `sslmode=verify-full` in the runtime URL. URL-encode credentials. Use a dedicated database and grant runtime schema usage and SELECT, INSERT, UPDATE and DELETE on application tables. Keep DDL rights with the migration role. Start with POOL_SIZE=5 per replica and review aggregate connection usage when scaling. The adapter uses pg over TLS. Transaction-scoped locks work with transaction pooling.
 
 ### Resend

@@ -2,13 +2,24 @@ import "dotenv/config";
 import { z } from "zod";
 const positive = z.coerce.number().int().positive();
 const secret = z.string().regex(/^[a-f0-9]{64}$/);
+const databaseUrl = z.url({ protocol: /^postgres(ql)?$/ }).transform((value) => {
+  const url = new URL(value);
+  if (
+    url.hostname.endsWith(".neon.tech") &&
+    url.searchParams.get("sslmode") === "require"
+  ) {
+    url.searchParams.set("sslmode", "verify-full");
+    return url.toString();
+  }
+  return value;
+});
 const schema = z
   .object({
     NODE_ENV: z
       .enum(["development", "test", "production"])
       .default("development"),
     PORT: positive.max(65535).default(3000),
-    DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
+    DATABASE_URL: databaseUrl,
     POOL_SIZE: positive.default(5),
     ORIGINS: z
       .string()
